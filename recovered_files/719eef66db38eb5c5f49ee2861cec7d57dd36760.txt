@@ -1,0 +1,55 @@
+from flask import Flask
+from models import db
+from models.user import User
+from models.interview import Interview
+from models.question import Question
+from models.answer import Answer
+from models.resume import Resume
+from routes.resume_routes import resume_bp
+from routes.user_routes import user_bp
+from routes.interview_routes import interview_bp
+from routes.question_routes import question_bp
+from routes.answer_routes import answer_bp
+
+
+app = Flask(__name__)
+
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///app.db"
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SECRET_KEY"] = "7dec59d5f9854f0578591f41017189bc72365fcfde6f80f7a6627ff0c75d2c26"
+
+db.init_app(app)
+
+with app.app_context():
+    db.create_all()
+
+app.register_blueprint(resume_bp)
+app.register_blueprint(question_bp)
+app.register_blueprint(answer_bp)   
+app.register_blueprint(interview_bp)
+app.register_blueprint(user_bp)
+
+@app.route("/")
+def home():
+    # create a user and commit so that an id is assigned
+    # u = User(name="Alice", email="some@example.com", password="password123")
+    # db.session.add(u)
+    # db.session.commit()
+
+    # inter = Interview.query.all()  # just to test db connection
+    # for res in inter:
+    #     print(f"Interview file name: {res.mode}, Interview user: {res.user_id}")  # should print list of interview file names in console
+
+    questions = Question.query.all()  # just to test db connection
+    for q in questions:
+        print(f"Question ID: {q.id}, Question text: {q.text}, Question parent: {q.parent_question_id}, Question_follow_ups: {q.follow_up_count}")  # should print list of question texts in console
+
+    answers = Answer.query.all()  # just to test db connection
+    for a in answers:   
+        print(f"Answer ID: {a.id}, Question: {a.question_id}, Answer response: {a.response}, Answer result: {a.result}")  # should print list of answer responses in console
+
+    # return simple message with the new user's id
+    return f"Interview Copilot running 🚀" 
+
+if __name__ == "__main__":
+    app.run(debug=True)

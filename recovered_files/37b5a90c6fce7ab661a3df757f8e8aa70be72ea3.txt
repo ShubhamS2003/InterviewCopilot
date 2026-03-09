@@ -1,0 +1,27 @@
+from datetime import datetime
+from . import db
+
+class Question(db.Model):
+    __tablename__ = "questions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    text = db.Column(db.Text, nullable=False)
+    index = db.Column(db.Integer, nullable=False)  # question order within the interview
+    # type = db.Column(db.String(50), nullable=False)  # 'dsa', 'behavioral', etc.
+    topic = db.Column(db.String(100), nullable=True)  # e.g. 'arrays', 'system design'
+    snippet = db.Column(db.Text, nullable=True)  # additional context for the question
+    parent_question_id = db.Column(db.Integer, db.ForeignKey("questions.id"), nullable=True)
+    follow_up_count = db.Column(db.Integer, nullable=False, default=0)  # how many follow-ups this question has
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # foreign key linking to interview; questions belong to one interview
+    interview_id = db.Column(db.Integer, db.ForeignKey("interviews.id"), nullable=False)
+
+    # Relationships
+    interview = db.relationship("Interview", back_populates="questions")
+
+    # question -> answer is one-to-one (a question gets a single answer record)
+    answer = db.relationship("Answer", back_populates="question", uselist=False)
+
+    def __repr__(self):
+        return f"<Question {self.id}>" 

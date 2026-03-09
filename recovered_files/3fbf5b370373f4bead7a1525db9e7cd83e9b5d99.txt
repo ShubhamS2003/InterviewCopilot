@@ -1,0 +1,61 @@
+import os
+import json
+from groq import Groq
+from dotenv import load_dotenv
+
+# load_dotenv()
+
+class LLMService:
+    def __init__(self):
+        self.client = Groq(
+            # api_key=os.getenv("GROQ_API_KEY")
+            api_key = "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"
+        )
+        self.model = "openai/gpt-oss-20b"  # change if needed
+
+    def generate_text(self, prompt: str, temperature: float = 0.7) -> str:
+        """
+        Basic text generation method.
+        Returns raw string output.
+        """
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": "You are a helpful AI interviewer."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=temperature,
+            )
+
+            raw_output = response.choices[0].message.content.strip()
+
+            try:
+                return json.loads(raw_output)
+            except json.JSONDecodeError:
+                print("Failed to parse JSON:", raw_output)
+                raise
+
+        except Exception as e:
+            print("LLM Error:", e)
+            raise
+
+    def generate_json(self, prompt: str, temperature: float = 0.3) -> dict:
+        """
+        Forces JSON output and parses safely.
+        """
+        full_prompt = f"""
+        {prompt}
+
+        IMPORTANT:
+        Return only valid JSON.
+        Do not include explanations.
+        """
+
+        raw_output = self.generate_text(full_prompt, temperature)
+
+        try:
+            return json.loads(raw_output)
+        except json.JSONDecodeError:
+            print("Failed to parse JSON:", raw_output)
+            raise

@@ -1,0 +1,28 @@
+from datetime import datetime
+from . import db
+from .user import User
+
+class Interview(db.Model):
+    __tablename__ = "interviews"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    mode = db.Column(db.String(50), nullable=False)  # 'tech' or 'hr'
+    state = db.Column(db.String(50), nullable=False, default="active")  # 'active', 'completed'
+    question_count = db.Column(db.Integer, nullable=False, default=1)
+    started_at = db.Column(db.DateTime, default=datetime.utcnow)
+    completed_at = db.Column(db.DateTime, nullable=True)
+
+    # Relationships
+    # user↔interview link
+    candidate = db.relationship("User", back_populates="interviews")
+
+    # one-to-many: an interview contains multiple questions
+    questions = db.relationship(
+        "Question",
+        back_populates="interview",
+        cascade="all, delete-orphan",
+    )
+
+    def __repr__(self):
+        return f"<Interview {self.id} for User {self.user_id}>"

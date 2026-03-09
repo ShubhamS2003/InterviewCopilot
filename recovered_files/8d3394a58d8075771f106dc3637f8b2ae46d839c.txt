@@ -1,0 +1,24 @@
+import os
+from flask import Blueprint, request, jsonify
+from services.resume_parser import extract_text_from_pdf
+from models.resume import Resume
+from models.interview import Interview
+from models import db
+from middleware.auth_middleware import auth_required
+from flask import g
+
+interview_bp = Blueprint("interview", __name__)
+
+@interview_bp.route("/start_interview", methods=["POST"])
+@auth_required
+def start_interview():
+    mode = request.json.get("mode")
+    user_id = g.user.id  # Get the authenticated user's ID
+    if mode not in ["coding", "behavioral"]:
+        return jsonify({"error": "Invalid interview mode"}), 400
+    
+    interview = Interview(mode=mode, user_id=user_id)  # hardcoded candidate_id for demo
+
+    db.session.add(interview)
+    db.session.commit()
+    return jsonify({"message": f"{mode.capitalize()} interview started", "interview_id": interview.id, "user_id": user_id})

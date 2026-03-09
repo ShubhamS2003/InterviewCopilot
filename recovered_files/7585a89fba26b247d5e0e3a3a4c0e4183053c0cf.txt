@@ -1,0 +1,26 @@
+from flask import request, jsonify
+from functools import wraps
+from services.redis_client import redis_client
+
+def rate_limit(limit, refill_rate, key_type="ip"):
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            if key_type == "ip":
+                key = f"rate_limit:{request.remote_addr}"
+            else:
+                key = f"rate_limit:{request.headers.get('Authorization', 'unknown')}"
+
+            if redis_client.get(key).tokens == 0:
+                return jsonify({"error": "Too many requests. Please try again later."}), 429
+            
+            redis_client.get(key).tokens -= 1
+            
+            last_refill = redis_client.get(key).last_refill
+            current_time = int(time.time()) 
+            tokens_to_add = (current_time - last_refill) * refill_rate
+            redis_client.get(key).tokens = min(limit, redis_client.get(key).tokens + tokens_to_add)
+            redis_client.get(key).last_refill = current_time
+        
+        return wrapper
+    return decorator

@@ -1,0 +1,77 @@
+import os
+from flask import Blueprint, request, jsonify
+from models.answer import Answer
+from models.question import Question
+from models import db
+from services.answer_service import AnswerService
+from services.generate_questions import QuestionService
+
+question_service = QuestionService()
+
+answer_bp = Blueprint("answer", __name__)
+@answer_bp.route("/submit_answer", methods=["POST"])
+def submit_answer():
+    question_id = request.json.get("question_id")
+    answer_txt = request.json.get("answer")
+    if not question_id:
+        return jsonify({"error": "Question ID is required"}), 400
+    if not answer_txt:
+        return jsonify({"error": "Answer text is required"}), 400
+    
+    question = Question.query.get(question_id)
+    if not question:
+        return jsonify({"error": "Question not found"}), 404
+
+    answer_service = AnswerService()
+    evaluation = answer_service.evaluate_answer(question_text=question.text, snippet=question.snippet, answer_txt=answer_txt)
+
+    answer = Answer(question_id=question_id, response=answer_txt, result=evaluation)
+    db.session.add(answer)
+    db.session.flush()
+
+    follow_up_required = evaluation.get("follow_up_required")
+
+    if follow_up_required:
+    # find root question
+        if question.parent_question_id:
+            root_question = Question.query.get(question.parent_question_id)
+        else:
+            root_question = question
+
+        if root_question.follow_up_count < 2:
+
+            follow_up_response = question_service.generate_follow_up(
+                root_question.text,
+                root_question.snippet,
+                answer_txt
+            )
+            follow_up_question = follow_up_response.get("question") if isinstance(follow_up_response, dict) else follow_up_response
+
+            follow_up_record = Question(
+                text=follow_up_question,
+                topic=root_question.topic,
+                snippet=root_question.snippet,
+                interview_id=root_question.interview_id,
+                index=root_question.index,
+                parent_question_id=root_question.id
+            )
+
+            # increment root question counter
+            root_question.follow_up_count += 1
+
+            db.session.add(follow_up_record)
+            db.session.commit()
+
+            return jsonify({
+                "message": "Answer submitted. Follow-up question generated.",
+                "follow_up_question": follow_up_question,
+                "follow_up_count": root_question.follow_up_count,
+                "evaluation_result": evaluation
+            })
+    
+    interview = Interview.query.get(question.interview_id)
+    interview.question_count += 1
+    db.session.commit()
+    
+    next_question = question_service.fetch_questions_for_interview(interview_id=question.interview_id, index=question.index + 1)
+    return jsonify({"message": "Answer submitted successfully", "answer_id": answer.id, "next_question": next_question.text if next_question else None})

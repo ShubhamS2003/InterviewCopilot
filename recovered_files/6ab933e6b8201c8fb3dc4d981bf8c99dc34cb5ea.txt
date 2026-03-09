@@ -1,0 +1,73 @@
+from services.llm_service import LLMService
+from models import db
+from models.question import Question 
+
+class AnswerService:
+    def __init__(self):
+        self.llm = LLMService()
+
+    def evaluate_answer(self, question_text: str, snippet: str, answer_txt: str) -> str:
+        prompt = f"""
+            You are a strict technical interviewer evaluating a candidate's answer.
+
+            You will be given:
+
+            1) The interview question
+            2) The expected topic
+            3) The candidate's answer
+
+            Your job is to evaluate the answer objectively.
+
+            Evaluation Rules:
+
+            - correctness:
+                - "wrong" → The answer is factually incorrect or completely irrelevant.
+                - "partial" → The answer is somewhat correct but missing important details.
+                - "correct" → The answer is accurate and sufficiently complete for an entry-level SDE.
+
+            - score:
+                - Must be a float between 0.0 and 5.0.
+                - 0.0–1.5 → Mostly wrong
+                - 1.5–3.5 → Partial understanding
+                - 3.5–4.5 → Good answer with minor gaps
+                - 4.5–5.0 → Excellent, clear, structured answer
+
+            - gaps:
+                - List the missing concepts, mistakes, or areas that were not explained properly.
+                - If the answer is fully correct, return an empty list [].
+
+            - follow_up_required:
+                - true → If clarification or deeper probing is needed.
+                - false → If the answer is complete and no follow-up is necessary.
+
+            IMPORTANT:
+            - Be strict but fair.
+            - Do NOT hallucinate missing knowledge.
+            - Evaluate only based on the answer provided.
+            - Return ONLY valid JSON.
+            - Do NOT include explanations outside JSON.
+            - Do NOT include markdown.
+            - Do NOT include extra commentary.
+
+            Input:
+
+            Question:
+            {question_text}
+
+            Snippet (the specific part of the JD or resume this question is based on):
+            {snippet}
+
+            Candidate Answer:
+            {answer_txt}
+
+            Output Format (STRICT JSON ONLY):
+
+            {{
+            "correctness": "wrong | partial | correct",
+            "score": float,
+            "gaps": ["string"],
+            "follow_up_required": true | false
+            }}
+        """
+
+        return self.llm.generate_text(prompt)

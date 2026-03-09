@@ -1,0 +1,99 @@
+from services.llm_service import LLMService
+from models import db
+from models.question import Question    
+
+class QuestionService:
+    def __init__(self):
+        self.llm = LLMService()
+
+    def generate_question(self, resume_text: str, job_description: str) -> str:
+
+        prompt = f"""
+            You are an expert technical interviewer. Given a candidate's resume and a job description, 
+            generate exactly 3 interview questions split across three categories.
+
+            RESUME:
+            {resume_text}
+
+            JOB DESCRIPTION:
+            {job_description}
+
+            Generate questions in the following split:
+            - 1 resume-based questions: based on the candidate's actual experience, projects, and claims
+            - 1 jd-based questions: based on the role's requirements and responsibilities  
+            - 1 gap questions: requirements clearly mentioned in the JD but missing or weak in the resume
+
+            Return a JSON array and nothing else. No explanation, no markdown, no code blocks.
+
+            [
+            {{
+                "order_index": 1,
+                "category": "resume | jd | gap",
+                "topic": "...",
+                "question": "...",
+                "snippet": "...",
+            }}
+            ]
+
+            Rules:
+            - Questions should be specific, not generic. Never ask "Tell me about yourself" or "What are your strengths"
+            - Resume questions must reference something concrete from the resume
+            - Gap questions must reference something explicitly required in the JD that is absent in the resume
+            - Follow up should dig deeper into the same topic as the question
+            - snippet must be a short exact extract (max 20 words) from the resume or JD that this question is based on
+            - Order them naturally: resume questions first, then jd, then gap
+            - Return valid JSON only
+            """
+
+
+        return self.llm.generate_text(prompt)
+    
+    def generate_follow_up(self, question_text: str, candidate_answer: str, snippet: str) -> str:
+        prompt = f"""
+            You are a helpful assistant for a technical interviewer. 
+
+            Given the original question question, candidate's answer and the Snippet (the specific part of the JD or resume this question is based on), generate a follow-up question that digs deeper into the same topic.
+
+            Original Question:
+            {question_text}
+
+            Candidate Answer:
+            {candidate_answer}
+
+            Snippet:
+            {snippet}
+
+            Follow-up Question:
+
+            {{
+                "question": "..."
+            }}
+        """
+
+        return self.llm.generate_text(prompt)
+    
+    def add_questions_to_db(self, interview_id: int, questions: list):
+        """
+        Helper method to take the generated questions and add them to the database.
+        Expects questions in the format returned by generate_question().
+        """
+
+        for q in questions:
+            question_record = Question(
+                text=q["question"],
+                index=q["order_index"],
+                topic=q["topic"],
+                snippet=q["snippet"],
+                interview_id=interview_id
+            )
+            db.session.add(question_record)
+        
+        db.session.flush()
+    
+    def fetch_questions_for_interview(self, interview_id: int, index: int) -> list:
+        """
+        Fetches all questions for a given interview from the database, ordered by their index.
+        """
+        return Question.query.filter_by(interview_id=interview_id, index=index).first()
+
+

@@ -1,0 +1,9 @@
+from flask_sqlalchemy import SQLAlchemy
+
+# primary database object
+
+db = SQLAlchemy()
+
+# note: the many-to-many association table was removed when the interview->
+# question relationship was simplified to one-to-many.  Questions now have an
+# explicit interview_id foreign key.
